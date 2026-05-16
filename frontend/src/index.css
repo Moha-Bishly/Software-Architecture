@@ -1,0 +1,114 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { @apply antialiased; }
+  body { @apply bg-surface-50 text-slate-900 font-sans; }
+}
+
+@layer components {
+  /* ── Buttons ─────────────────────────────────── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium
+           transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2
+           focus:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed select-none;
+  }
+  .btn-primary {
+    @apply btn bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 shadow-sm hover:shadow;
+  }
+  .btn-ghost {
+    @apply btn bg-white border border-slate-200 text-slate-700
+           hover:bg-slate-50 hover:border-slate-300 active:bg-slate-100;
+  }
+  .btn-danger {
+    @apply btn bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100;
+  }
+  .btn-icon {
+    @apply inline-flex items-center justify-center rounded-lg p-2 text-slate-500
+           hover:bg-slate-100 hover:text-slate-700 transition-colors duration-150
+           focus:outline-none focus:ring-2 focus:ring-brand-500;
+  }
+
+  /* ── Inputs ──────────────────────────────────── */
+  .input {
+    @apply block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm
+           text-slate-900 placeholder:text-slate-400
+           focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20
+           transition-colors duration-150;
+  }
+
+  /* ── Cards ───────────────────────────────────── */
+  .card {
+    @apply rounded-xl border border-slate-200 bg-white p-6 shadow-card
+           transition-shadow duration-200;
+  }
+  .card-hover {
+    @apply card hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200;
+  }
+
+  /* ── Labels & Badges ─────────────────────────── */
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-slate-700;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+  .badge-admin   { @apply badge bg-rose-50 text-rose-700 border border-rose-200; }
+  .badge-pm      { @apply badge bg-amber-50 text-amber-700 border border-amber-200; }
+  .badge-member  { @apply badge bg-emerald-50 text-emerald-700 border border-emerald-200; }
+  .badge-active  { @apply badge bg-emerald-50 text-emerald-700 border border-emerald-200; }
+  .badge-archived { @apply badge bg-slate-100 text-slate-600 border border-slate-200; }
+  .badge-pending { @apply badge bg-amber-50 text-amber-700 border border-amber-200; }
+  .badge-accepted { @apply badge bg-emerald-50 text-emerald-700 border border-emerald-200; }
+  .badge-rejected { @apply badge bg-rose-50 text-rose-600 border border-rose-200; }
+
+  /* ── Sidebar ─────────────────────────────────── */
+  .sidebar-item {
+    @apply flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium
+           text-slate-400 transition-all duration-150 cursor-pointer
+           hover:bg-slate-800 hover:text-white;
+  }
+  .sidebar-item-active {
+    @apply flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium
+           bg-brand-600 text-white cursor-pointer transition-all duration-150
+           hover:bg-brand-700;
+  }
+
+  /* ── Skeleton ────────────────────────────────── */
+  .skeleton {
+    @apply rounded-lg bg-slate-200 relative overflow-hidden;
+    background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+    background-size: 400px 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+
+  /* ── Page entry ──────────────────────────────── */
+  .page-enter { @apply animate-fade-in; }
+
+  /* ── Status chips ────────────────────────────── */
+  .status-todo       { @apply badge bg-slate-100 text-slate-600 border border-slate-200; }
+  .status-inprogress { @apply badge bg-blue-50 text-blue-700 border border-blue-200; }
+  .status-done       { @apply badge bg-emerald-50 text-emerald-700 border border-emerald-200; }
+
+  /* ── Table ───────────────────────────────────── */
+  .table-base { @apply w-full text-sm; }
+  .table-base thead tr { @apply border-b border-slate-100; }
+  .table-base th { @apply py-3 px-4 text-left text-xs font-semibold uppercase tracking-wide text-slate-400; }
+  .table-base td { @apply py-3 px-4 text-slate-700; }
+  .table-base tbody tr { @apply border-b border-slate-50 hover:bg-slate-50/60 transition-colors; }
+  .table-base tbody tr:last-child { @apply border-b-0; }
+
+  /* ── Progress bar ────────────────────────────── */
+  .progress-bar  { @apply h-1.5 w-full rounded-full bg-slate-100 overflow-hidden; }
+  .progress-fill { @apply h-full rounded-full bg-brand-500 transition-all duration-500; }
+  .progress-fill-green { @apply h-full rounded-full bg-emerald-500 transition-all duration-500; }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar       { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
