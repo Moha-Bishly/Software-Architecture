@@ -29,6 +29,18 @@ class UserRepository:
             .all()
         )
 
+    def list_by_company_and_role(self, company_id: int, role: "Role") -> list[User]:
+        return (
+            self.db.query(User)
+            .filter(
+                User.company_id == company_id,
+                User.role == role.value,
+                User.is_active.is_(True),
+            )
+            .order_by(User.name)
+            .all()
+        )
+
     def create(
         self,
         *,

@@ -3,6 +3,7 @@
 export type Role = 'Admin' | 'PM' | 'TeamMember';
 
 export type TaskStatus = 'ToDo' | 'InProgress' | 'Done';
+export type TaskPriority = 'Low' | 'Medium' | 'High';
 
 export type InviteStatus = 'Pending' | 'Accepted' | 'Rejected' | 'Cancelled';
 
@@ -32,6 +33,7 @@ export interface Task {
   title: string;
   description: string | null;
   status: TaskStatus;
+  priority: TaskPriority;
   projectId: number;
   assigneeId: number | null;
   companyId: number;
@@ -43,9 +45,14 @@ export interface Task {
 export interface Invite {
   id: number;
   fromUserId: number;
+  fromUserName: string;
   toUserId: number;
+  toUserName: string;
+  toUserEmail: string;
   companyId: number;
+  companyName: string;
   projectId: number | null;
+  projectName: string | null;
   role: Role;
   status: InviteStatus;
   sentAt: string;

@@ -35,6 +35,14 @@ class UserService:
             raise ForbiddenError("Admin has no company")
         return self.users.list_by_company(principal.company_id)
 
+    def list_team_members(self, *, principal: TokenPayload) -> list[User]:
+        """All active TeamMembers in the caller's company. Admin and PM only."""
+        if principal.role not in (Role.ADMIN, Role.PM):
+            raise ForbiddenError("Admin or PM only")
+        if principal.company_id is None:
+            raise ForbiddenError("No active workspace")
+        return self.users.list_by_company_and_role(principal.company_id, Role.TEAM_MEMBER)
+
     def search_by_email(self, *, principal: TokenPayload, email: str) -> dict:
         if principal.role not in (Role.ADMIN, Role.PM):
             raise ForbiddenError("Only Admin or PM may search users")

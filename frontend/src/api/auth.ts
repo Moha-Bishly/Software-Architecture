@@ -9,6 +9,11 @@ export const authApi = {
       method: 'POST',
       body: { name, email, password },
     }),
+  registerAdmin: (name: string, email: string, password: string, companyName: string) =>
+    request<AuthResponse>('/auth/register-admin', {
+      method: 'POST',
+      body: { name, email, password, companyName },
+    }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
   me: () => request<AuthResponse>('/auth/me'),
 };

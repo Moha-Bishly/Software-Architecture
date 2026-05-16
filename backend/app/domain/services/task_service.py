@@ -40,6 +40,7 @@ class TaskService:
         description: str | None,
         assignee_id: int | None,
         due_date: datetime | None,
+        priority: str = "Medium",
     ) -> Task:
         if principal.company_id is None:
             raise ForbiddenError("No active workspace")
@@ -60,12 +61,10 @@ class TaskService:
 
         if assignee_id is not None:
             assignee = self.users.get(assignee_id)
-            if (
-                not assignee
-                or assignee.company_id != principal.company_id
-                or not self.members.exists(project_id=project.id, user_id=assignee_id)
-            ):
-                raise ValidationError("Assignee must be a member of this project")
+            if not assignee or assignee.company_id != principal.company_id:
+                raise ValidationError("Assignee not found in this workspace")
+            if Role(assignee.role) is not Role.TEAM_MEMBER:
+                raise ValidationError("Tasks can only be assigned to Team Members")
 
         task = self.tasks.create(
             title=title.strip(),
@@ -74,6 +73,7 @@ class TaskService:
             company_id=principal.company_id,
             assignee_id=assignee_id,
             due_date=due_date,
+            priority=priority,
         )
         self.db.commit()
         return task
@@ -91,6 +91,7 @@ class TaskService:
         status: TaskStatus | None,
         assignee_id: int | None,
         due_date: datetime | None,
+        priority: str | None = None,
     ) -> Task:
         task = self._load_in_tenant(task_id, principal.company_id)
         project = self.projects.get(task.project_id)
@@ -105,10 +106,12 @@ class TaskService:
         else:
             raise ForbiddenError("Team Members may only update status on their own tasks")
 
-        if assignee_id is not None and not self.members.exists(
-            project_id=project.id, user_id=assignee_id
-        ):
-            raise ValidationError("Assignee must be a member of this project")
+        if assignee_id is not None:
+            assignee = self.users.get(assignee_id)
+            if not assignee or assignee.company_id != principal.company_id:
+                raise ValidationError("Assignee not found in this workspace")
+            if Role(assignee.role) is not Role.TEAM_MEMBER:
+                raise ValidationError("Tasks can only be assigned to Team Members")
 
         out = self.tasks.update(
             task,
@@ -117,6 +120,7 @@ class TaskService:
             status=status,
             assignee_id=assignee_id,
             due_date=due_date,
+            priority=priority,
         )
         self.db.commit()
         return out

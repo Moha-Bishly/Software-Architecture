@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import DateTime, ForeignKey, String, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.common.constants import InviteStatus
 from app.resource.database import Base
@@ -36,3 +36,16 @@ class Invite(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     responded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    to_user: Mapped["User"] = relationship(  # type: ignore[name-defined]
+        "User", foreign_keys=[to_user_id], lazy="joined"
+    )
+    from_user: Mapped["User"] = relationship(  # type: ignore[name-defined]
+        "User", foreign_keys=[from_user_id], lazy="joined"
+    )
+    company: Mapped["Company"] = relationship(  # type: ignore[name-defined]
+        "Company", foreign_keys=[company_id], lazy="joined"
+    )
+    project: Mapped[Optional["Project"]] = relationship(  # type: ignore[name-defined]
+        "Project", foreign_keys=[project_id], lazy="joined"
+    )

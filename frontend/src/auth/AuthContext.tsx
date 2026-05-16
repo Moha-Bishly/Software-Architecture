@@ -16,6 +16,7 @@ interface AuthState {
   loading: boolean;
   login: (email: string, password: string) => Promise<AuthResponse>;
   register: (name: string, email: string, password: string) => Promise<AuthResponse>;
+  registerAdmin: (name: string, email: string, password: string, companyName: string) => Promise<AuthResponse>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -76,6 +77,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [apply]
   );
 
+  const registerAdmin = useCallback(
+    async (name: string, email: string, password: string, companyName: string) => {
+      setLoading(true);
+      try {
+        const result = await authApi.registerAdmin(name, email, password, companyName);
+        apply(result);
+        return result;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [apply]
+  );
+
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
@@ -91,12 +106,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     try {
       const me = await authApi.me();
-      // Re-read role/companyId on app mount — defends against stale local state
-      // after an Admin role/workspace change on the backend.
-      const merged = { ...user, role: me.role, companyId: me.companyId, email: me.email };
+      const merged = { ...user, role: me.role as Role, companyId: me.companyId, email: me.email };
       setUser(merged);
       persistUser(merged);
     } catch {
+      // 401 is handled globally in client.ts (clears token + redirects to /login).
       clearToken();
       persistUser(null);
       setUser(null);
@@ -110,8 +124,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthState>(
-    () => ({ user, loading, login, register, logout, refresh }),
-    [user, loading, login, register, logout, refresh]
+    () => ({ user, loading, login, register, registerAdmin, logout, refresh }),
+    [user, loading, login, register, registerAdmin, logout, refresh]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

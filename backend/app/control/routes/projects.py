@@ -100,6 +100,7 @@ def create_task(
             description=body.description,
             assignee_id=body.assigneeId,
             due_date=body.dueDate,
+            priority=body.priority or "Medium",
         )
     )
 
@@ -154,6 +155,14 @@ def project_progress(
 # ----------------------------------------------------------------------
 # PM-side user search and invites (mirrors Admin search, but scoped)
 # ----------------------------------------------------------------------
+@router.get("/users/team-members", response_model=list[UserResponse])
+def list_team_members_company(
+    principal: TokenPayload = Depends(require_admin_or_pm),
+    db: Session = Depends(get_db),
+) -> list[UserResponse]:
+    return [user_dto(u) for u in UserService(db).list_team_members(principal=principal)]
+
+
 @router.get("/users/search", response_model=UserSearchResponse)
 def pm_search_user(
     email: str = Query(min_length=3),

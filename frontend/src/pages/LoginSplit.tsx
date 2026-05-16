@@ -1,130 +1,178 @@
 import { Link } from 'react-router-dom';
-import { ShieldCheck, User, CheckSquare, ArrowRight } from 'lucide-react';
+import { ShieldCheck, User as UserIcon, ArrowRight } from 'lucide-react';
+import { LogoMark, Wordmark } from '@/components/Logo';
 
 export function LoginSplit() {
   return (
-    <div className="flex min-h-screen">
-      {/* Left brand panel */}
-      <div className="hidden md:flex md:w-[55%] flex-col justify-between bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 p-12 relative overflow-hidden">
-        {/* Decorative grid */}
+    <div className="flex min-h-screen animate-fade-in">
+      {/* ────── Left brand panel ───────────────────────── */}
+      <div className="relative hidden flex-col items-center justify-center overflow-hidden p-14 text-white md:flex md:w-[56%]">
+        {/* Gradient base */}
         <div
-          className="pointer-events-none absolute inset-0 opacity-10"
+          aria-hidden
+          className="absolute inset-0 -z-10"
           style={{
-            backgroundImage: 'linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px)',
-            backgroundSize: '40px 40px',
+            background:
+              'linear-gradient(155deg, #2a1f78 0%, #1a134f 60%, #0f0b35 100%)',
           }}
         />
-        {/* Decorative circles */}
-        <div className="pointer-events-none absolute -top-32 -right-32 h-96 w-96 rounded-full bg-brand-600/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-brand-500/20 blur-3xl" />
+        {/* Mesh blobs */}
+        <div
+          aria-hidden
+          className="absolute -left-32 -top-24 h-[480px] w-[480px] rounded-full opacity-90 mix-blend-screen animate-orbit1"
+          style={{
+            filter: 'blur(60px)',
+            background: 'radial-gradient(circle, #8e7dff 0%, transparent 70%)',
+          }}
+        />
+        <div
+          aria-hidden
+          className="absolute -bottom-32 -right-36 h-[460px] w-[460px] rounded-full opacity-90 mix-blend-screen animate-orbit2"
+          style={{
+            filter: 'blur(60px)',
+            background: 'radial-gradient(circle, #c074ff 0%, transparent 70%)',
+          }}
+        />
+        <div
+          aria-hidden
+          className="absolute left-[30%] top-[40%] h-[340px] w-[340px] rounded-full opacity-70 mix-blend-screen animate-orbit3"
+          style={{
+            filter: 'blur(60px)',
+            background: 'radial-gradient(circle, #6ab7ff 0%, transparent 70%)',
+          }}
+        />
+        {/* Subtle grid */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-[.07]"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px)',
+            backgroundSize: '44px 44px',
+            maskImage: 'radial-gradient(ellipse at 30% 30%, #000 30%, transparent 75%)',
+          }}
+        />
 
-        {/* Logo */}
-        <div className="relative flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur-sm">
-            <CheckSquare className="h-5 w-5 text-white" />
+        {/* Hero */}
+        <div className="relative max-w-[520px] animate-slide-up text-center">
+          {/* Logo */}
+          <div className="mb-8 flex items-center justify-center gap-3">
+            <LogoMark size={36} />
+            <Wordmark size={17} className="text-white" />
           </div>
-          <span className="text-xl font-bold text-white">Task Flow</span>
-        </div>
-
-        {/* Middle content */}
-        <div className="relative space-y-6">
-          <h1 className="text-4xl font-bold text-white leading-tight">
-            Manage projects<br />the smart way.
+          <h1 className="mb-4 text-[56px] font-semibold leading-[1.02] tracking-[-0.03em] text-white">
+            Where{' '}
+            <span className="font-serif italic font-normal">real work</span>
+            <br />
+            moves between people.
           </h1>
-          <p className="text-lg text-brand-200 max-w-sm">
-            Multi-tenant task management with role-based access control for teams of any size.
+          <p className="mx-auto max-w-[460px] text-[17px] leading-[1.5] text-white/70">
+            A multi-tenant workspace for product teams. Role-aware dashboards, kanban
+            boards that stay in sync, and a chat that lives next to the work.
           </p>
-          <div className="space-y-3">
-            {['Role-based workspaces', 'Real-time team chat', 'Progress tracking'].map((f) => (
-              <div key={f} className="flex items-center gap-2.5 text-brand-100">
-                <div className="h-1.5 w-1.5 rounded-full bg-brand-300" />
-                <span className="text-sm">{f}</span>
+
+          <div className="mt-7 flex flex-wrap justify-center gap-4">
+            {[
+              ['Role-aware', 'Admins, PMs, members'],
+              ['Multi-tenant', 'Isolated workspaces'],
+              ['Sub-100ms', 'Realtime updates'],
+            ].map(([t, d], i) => (
+              <div
+                key={t}
+                className="min-w-[130px] rounded-xl border border-white/10 bg-white/[.04] p-3 backdrop-blur animate-slide-up"
+                style={{ animationDelay: `${0.15 + i * 0.08}s` }}
+              >
+                <div className="text-[12px] font-semibold">{t}</div>
+                <div className="mt-0.5 text-[11px] text-white/55">{d}</div>
               </div>
             ))}
           </div>
         </div>
 
-        <p className="relative text-xs text-brand-300">
-          © {new Date().getFullYear()} Task Flow · Software Architecture Project
-        </p>
       </div>
 
-      {/* Right login options */}
-      <div className="flex flex-1 flex-col items-center justify-center bg-white px-8 py-12">
+      {/* ────── Right login chooser ──────────────────── */}
+      <div className="flex flex-1 items-center justify-center bg-surface-50 px-8 py-14">
         {/* Mobile logo */}
-        <div className="mb-8 flex items-center gap-2 md:hidden">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600">
-            <CheckSquare className="h-4 w-4 text-white" />
-          </div>
-          <span className="text-lg font-bold text-slate-900">Task Flow</span>
+        <div className="absolute top-6 left-6 flex items-center gap-2 md:hidden">
+          <LogoMark size={28} />
+          <Wordmark size={14} className="text-ink-1" />
         </div>
 
-        <div className="w-full max-w-sm">
-          <h2 className="mb-1 text-2xl font-bold text-slate-900">Welcome back</h2>
-          <p className="mb-8 text-sm text-slate-500">Choose how you'd like to sign in.</p>
+        <div className="w-full max-w-sm animate-fade-in">
+          <h2 className="text-[28px] font-semibold tracking-[-0.02em] text-ink-1">Welcome back.</h2>
+          <p className="mt-1.5 text-[14px] text-ink-3">Choose how you'd like to sign in.</p>
 
-          <div className="space-y-4">
-            <LoginCard
+          <div className="mt-6 flex flex-col gap-2.5">
+            <RoleCard
               icon={ShieldCheck}
-              title="Sign in as Admin"
-              description="Manage your company workspace, users, and projects."
+              title="Continue as Admin"
+              description="Manage your workspace, members, and projects."
               to="/login/admin"
-              primary
+              accent
             />
-            <LoginCard
-              icon={User}
-              title="Sign in as User"
-              description="For Project Managers and Team Members."
+            <RoleCard
+              icon={UserIcon}
+              title="Continue as User"
+              description="Project Managers and Team Members."
               to="/login/user"
             />
           </div>
 
-          <p className="mt-8 text-center text-sm text-slate-500">
-            Don't have an account?{' '}
-            <Link className="font-medium text-brand-600 hover:underline" to="/register">
-              Create one free
-            </Link>
-          </p>
+          <div className="mt-7 space-y-2 text-center text-[13px] text-ink-3">
+            <p>
+              Don't have an account?{' '}
+              <Link to="/register" className="font-medium text-brand-700 hover:underline">
+                Register as User
+              </Link>
+            </p>
+            <p>
+              Setting up a new company?{' '}
+              <Link to="/register/admin" className="font-medium text-brand-700 hover:underline">
+                Create Admin account
+              </Link>
+            </p>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-function LoginCard({
-  icon: Icon,
-  title,
-  description,
-  to,
-  primary = false,
-}: {
-  icon: React.ElementType;
+interface RoleCardProps {
+  icon: typeof ShieldCheck;
   title: string;
   description: string;
   to: string;
-  primary?: boolean;
-}) {
+  accent?: boolean;
+}
+
+function RoleCard({ icon: Icon, title, description, to, accent }: RoleCardProps) {
   return (
     <Link
       to={to}
-      className={`group flex items-center gap-4 rounded-xl border p-4 transition-all duration-200 hover:shadow-card-hover hover:-translate-y-0.5 ${
-        primary
-          ? 'border-brand-200 bg-brand-50 hover:border-brand-400'
-          : 'border-slate-200 bg-white hover:border-slate-300'
+      className={`group flex items-center gap-3.5 rounded-xl border p-3.5 transition-all duration-200 ease-out-expo hover:-translate-y-0.5 hover:shadow-card-hover ${
+        accent
+          ? 'border-brand-200 bg-brand-50 hover:border-brand-300'
+          : 'border-surface-200 bg-white hover:border-ink-4/30'
       }`}
     >
-      <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-        primary ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'
-      }`}>
+      <div
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] ${
+          accent ? 'bg-brand-600 text-white shadow-glow-brand' : 'bg-surface-100 text-ink-2'
+        }`}
+      >
         <Icon className="h-5 w-5" />
       </div>
-      <div className="flex-1 min-w-0">
-        <p className={`text-sm font-semibold ${primary ? 'text-brand-900' : 'text-slate-900'}`}>{title}</p>
-        <p className="text-xs text-slate-500 mt-0.5">{description}</p>
+      <div className="min-w-0 flex-1">
+        <p className={`text-[13.5px] font-semibold ${accent ? 'text-brand-900' : 'text-ink-1'}`}>{title}</p>
+        <p className="mt-0.5 text-[12px] text-ink-3">{description}</p>
       </div>
-      <ArrowRight className={`h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5 ${
-        primary ? 'text-brand-600' : 'text-slate-400'
-      }`} />
+      <ArrowRight
+        className={`h-4 w-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 ${
+          accent ? 'text-brand-700' : 'text-ink-4'
+        }`}
+      />
     </Link>
   );
 }

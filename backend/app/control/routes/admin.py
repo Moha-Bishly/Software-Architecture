@@ -197,22 +197,164 @@ def reports(
     principal: TokenPayload = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> dict:
+    from datetime import datetime, timedelta, timezone
+
+    from app.resource.orm.invite import Invite as InviteORM
     from app.resource.orm.project import Project as ProjectORM
     from app.resource.orm.task import Task as TaskORM
 
-    proj_count = (
-        db.query(ProjectORM).filter(ProjectORM.company_id == principal.company_id).count()
-    )
-    task_count = db.query(TaskORM).filter(TaskORM.company_id == principal.company_id).count()
-    done_count = (
-        db.query(TaskORM)
-        .filter(TaskORM.company_id == principal.company_id, TaskORM.status == "Done")
+    cid = principal.company_id
+    week_ago = datetime.now(timezone.utc) - timedelta(days=7)
+
+    active_projects = (
+        db.query(ProjectORM)
+        .filter(ProjectORM.company_id == cid, ProjectORM.status == "Active")
         .count()
     )
+    open_tasks = (
+        db.query(TaskORM)
+        .filter(TaskORM.company_id == cid, TaskORM.status != "Done")
+        .count()
+    )
+    done_this_week = (
+        db.query(TaskORM)
+        .filter(
+            TaskORM.company_id == cid,
+            TaskORM.status == "Done",
+            TaskORM.updated_at >= week_ago,
+        )
+        .count()
+    )
+    pending_invites = (
+        db.query(InviteORM)
+        .filter(InviteORM.company_id == cid, InviteORM.status == "Pending")
+        .count()
+    )
+    total_tasks = db.query(TaskORM).filter(TaskORM.company_id == cid).count()
+    done_tasks = db.query(TaskORM).filter(TaskORM.company_id == cid, TaskORM.status == "Done").count()
+
     return {
-        "companyId": principal.company_id,
-        "projects": proj_count,
-        "tasks": task_count,
-        "doneTasks": done_count,
-        "completionRate": round(done_count / task_count, 3) if task_count else 0.0,
+        "companyId": cid,
+        "activeProjects": active_projects,
+        "openTasks": open_tasks,
+        "doneThisWeek": done_this_week,
+        "pendingInvites": pending_invites,
+        "doneTasks": done_tasks,
+        "tasks": total_tasks,
+        "completionRate": round(done_tasks / total_tasks, 3) if total_tasks else 0.0,
     }
+
+
+# ----------------------------------------------------------------------
+# Activity feed
+# ----------------------------------------------------------------------
+@router.get("/activity")
+def activity(
+    principal: TokenPayload = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy.orm import joinedload
+
+    from app.resource.orm.invite import Invite as InviteORM
+    from app.resource.orm.project import Project as ProjectORM
+    from app.resource.orm.task import Task as TaskORM
+    from app.resource.orm.user import User as UserORM
+
+    cid = principal.company_id
+    cutoff = datetime.now(timezone.utc) - timedelta(days=60)
+    events: list[dict] = []
+
+    # Invites
+    invites = (
+        db.query(InviteORM)
+        .options(joinedload(InviteORM.from_user), joinedload(InviteORM.to_user))
+        .filter(InviteORM.company_id == cid, InviteORM.sent_at >= cutoff)
+        .order_by(InviteORM.sent_at.desc())
+        .limit(20)
+        .all()
+    )
+    for inv in invites:
+        role_label = "Project Manager" if inv.role == "PM" else "Team Member"
+        events.append({
+            "type": "invite_sent",
+            "actor": inv.from_user.name,
+            "subject": inv.to_user.name,
+            "detail": role_label,
+            "ts": inv.sent_at,
+        })
+        if inv.responded_at and inv.status in ("Accepted", "Rejected"):
+            events.append({
+                "type": f"invite_{inv.status.lower()}",
+                "actor": inv.to_user.name,
+                "subject": role_label,
+                "detail": "",
+                "ts": inv.responded_at,
+            })
+
+    # Recently completed tasks (joined with project for context)
+    task_rows = (
+        db.query(TaskORM, ProjectORM)
+        .join(ProjectORM, TaskORM.project_id == ProjectORM.id)
+        .filter(
+            TaskORM.company_id == cid,
+            TaskORM.status == "Done",
+            TaskORM.updated_at >= cutoff,
+        )
+        .order_by(TaskORM.updated_at.desc())
+        .limit(10)
+        .all()
+    )
+    for task, proj in task_rows:
+        events.append({
+            "type": "task_done",
+            "actor": "",
+            "subject": task.title,
+            "detail": proj.name,
+            "ts": task.updated_at,
+        })
+
+    # Recently created projects (joined with PM)
+    proj_rows = (
+        db.query(ProjectORM, UserORM)
+        .join(UserORM, ProjectORM.pm_id == UserORM.id)
+        .filter(ProjectORM.company_id == cid, ProjectORM.created_at >= cutoff)
+        .order_by(ProjectORM.created_at.desc())
+        .limit(5)
+        .all()
+    )
+    for proj, pm in proj_rows:
+        events.append({
+            "type": "project_created",
+            "actor": pm.name,
+            "subject": proj.name,
+            "detail": "",
+            "ts": proj.created_at,
+        })
+
+    events.sort(key=lambda e: e["ts"], reverse=True)
+
+    def fmt_ts(dt: datetime) -> str:
+        now = datetime.now(timezone.utc)
+        diff = now - dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else now - dt
+        mins = int(diff.total_seconds() / 60)
+        if mins < 1:
+            return "just now"
+        if mins < 60:
+            return f"{mins}m ago"
+        hrs = mins // 60
+        if hrs < 24:
+            return f"{hrs}h ago"
+        return f"{mins // 1440}d ago"
+
+    return [
+        {
+            "type": e["type"],
+            "actor": e["actor"],
+            "subject": e["subject"],
+            "detail": e["detail"],
+            "timeAgo": fmt_ts(e["ts"]),
+        }
+        for e in events[:15]
+    ]

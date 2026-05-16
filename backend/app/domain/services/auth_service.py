@@ -19,6 +19,7 @@ from app.common.security import (
     hash_password,
     verify_password,
 )
+from app.resource.repositories.company_repository import CompanyRepository
 from app.resource.repositories.user_repository import UserRepository
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -38,6 +39,7 @@ class AuthService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.users = UserRepository(db)
+        self.companies = CompanyRepository(db)
 
     # ------------------------------------------------------------------
     # Registration
@@ -63,6 +65,54 @@ class AuthService:
             password_hash=hash_password(password),
             role=Role.TEAM_MEMBER,
             company_id=None,
+        )
+        self.db.commit()
+
+        token = create_access_token(
+            user_id=user.id,
+            company_id=user.company_id,
+            role=Role(user.role),
+            email=user.email,
+        )
+        return LoginResult(
+            token=token,
+            user_id=user.id,
+            email=user.email,
+            role=Role(user.role),
+            company_id=user.company_id,
+            name=user.name,
+        )
+
+    # ------------------------------------------------------------------
+    # Admin Registration (creates company + admin account in one step)
+    # ------------------------------------------------------------------
+    def register_admin(
+        self, *, name: str, email: str, password: str, company_name: str
+    ) -> LoginResult:
+        name = (name or "").strip()
+        email = (email or "").strip().lower()
+        company_name = (company_name or "").strip()
+        if not name:
+            raise ValidationError("Name is required")
+        if not _EMAIL_RE.match(email):
+            raise ValidationError("Invalid email")
+        if len(password) < 8:
+            raise ValidationError("Password must be at least 8 characters")
+        if not company_name:
+            raise ValidationError("Company name is required")
+
+        if self.users.get_by_email(email):
+            raise ConflictError("Email is already registered")
+        if self.companies.get_by_name(company_name):
+            raise ConflictError("A workspace with that company name already exists")
+
+        company = self.companies.create(name=company_name)
+        user = self.users.create(
+            name=name,
+            email=email,
+            password_hash=hash_password(password),
+            role=Role.ADMIN,
+            company_id=company.id,
         )
         self.db.commit()
 

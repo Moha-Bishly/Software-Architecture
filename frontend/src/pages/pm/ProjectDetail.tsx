@@ -1,46 +1,73 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { DragEvent, FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronLeft, UserPlus, Plus, Trash2, LayoutList, Columns3 } from 'lucide-react';
+import {
+  ChevronLeft, Columns3, LayoutList, Plus, X,
+} from 'lucide-react';
 import { pmApi } from '@/api/pm';
+import { useAuth } from '@/auth/AuthContext';
+import { Avatar } from '@/components/Avatar';
 import { ChatBox } from '@/components/ChatBox';
-import { ErrorBanner } from '@/components/ErrorBanner';
 import { CompletionRing } from '@/components/CompletionRing';
-import type { Project, Task, TaskStatus, User } from '@/types';
+import { ErrorBanner } from '@/components/ErrorBanner';
+import type { Project, Task, TaskPriority, TaskStatus, User } from '@/types';
 
 const STATUS_ORDER: TaskStatus[] = ['ToDo', 'InProgress', 'Done'];
-const STATUS_LABELS: Record<TaskStatus, string> = { ToDo: 'To Do', InProgress: 'In Progress', Done: 'Done' };
-const COLUMN_COLORS: Record<TaskStatus, string> = {
-  ToDo: 'border-t-slate-400',
-  InProgress: 'border-t-blue-500',
-  Done: 'border-t-emerald-500',
+const STATUS_LABEL: Record<TaskStatus, string> = {
+  ToDo: 'TO DO',
+  InProgress: 'IN PROGRESS',
+  Done: 'DONE',
+};
+const COL_DOT: Record<TaskStatus, string> = {
+  ToDo:       'bg-ink-4',
+  InProgress: 'bg-blue-500',
+  Done:       'bg-emerald-500',
+};
+const COL_TINT: Record<TaskStatus, string> = {
+  ToDo:       'bg-surface-50',
+  InProgress: 'bg-blue-50/50',
+  Done:       'bg-emerald-50/50',
+};
+const PRIORITY_STYLE: Record<TaskPriority, string> = {
+  High:   'bg-rose-100 text-rose-700 border border-rose-200',
+  Medium: 'bg-surface-100 text-ink-3 border border-surface-200',
+  Low:    'bg-emerald-50 text-emerald-700 border border-emerald-200',
 };
 
 export function ProjectDetail() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const projectId = Number(id);
 
-  const [project, setProject] = useState<Project | null>(null);
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [members, setMembers] = useState<User[]>([]);
-  const [progress, setProgress] = useState<{ completion: number; done: number; total: number } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [view, setView] = useState<'list' | 'board'>('board');
+  const [project,     setProject]     = useState<Project | null>(null);
+  const [tasks,       setTasks]       = useState<Task[]>([]);
+  const [members,     setMembers]     = useState<User[]>([]);
+  const [allTMs,      setAllTMs]      = useState<User[]>([]);
+  const [progress,    setProgress]    = useState<{ completion: number; done: number; total: number } | null>(null);
+  const [err,         setErr]         = useState<string | null>(null);
+  const [view,        setView]        = useState<'list' | 'board'>('board');
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [assigneeId, setAssigneeId] = useState('');
+  const [inlineCol,   setInlineCol]   = useState<TaskStatus | null>(null);
+  const [dragId,      setDragId]      = useState<number | null>(null);
+  const [overCol,     setOverCol]     = useState<TaskStatus | null>(null);
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteResult, setInviteResult] = useState<string | null>(null);
+  const [inviteMsg,   setInviteMsg]   = useState<string | null>(null);
+
+  // new task quick-add
+  const [newTitle,    setNewTitle]    = useState('');
+  const [newAssignee, setNewAssignee] = useState('');
+  const [newPriority, setNewPriority] = useState<TaskPriority>('Medium');
+  const [showNewTask, setShowNewTask] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [p, t, m, pr] = await Promise.all([
+      const [p, t, m, pr, tms] = await Promise.all([
         pmApi.getProject(projectId),
         pmApi.listProjectTasks(projectId),
         pmApi.listMembers(projectId),
         pmApi.progress(projectId),
+        pmApi.listTeamMembers(),
       ]);
-      setProject(p); setTasks(t); setMembers(m); setProgress(pr);
+      setProject(p); setTasks(t); setMembers(m); setProgress(pr); setAllTMs(tms);
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Failed to load project');
     }
@@ -48,23 +75,46 @@ export function ProjectDetail() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function createTask(e: FormEvent) {
-    e.preventDefault(); setErr(null);
-    try {
-      await pmApi.createTask(projectId, title, description || null, assigneeId ? Number(assigneeId) : null, null);
-      setTitle(''); setDescription(''); setAssigneeId('');
-      await load();
-    } catch (e) { setErr(e instanceof Error ? e.message : 'Task create failed'); }
-  }
-
   async function setStatus(taskId: number, status: TaskStatus) {
     try { await pmApi.updateTask(taskId, { status }); await load(); }
     catch (e) { setErr(e instanceof Error ? e.message : 'Update failed'); }
   }
 
-  async function reassign(taskId: number, newAssignee: number | null) {
-    try { await pmApi.updateTask(taskId, { assigneeId: newAssignee }); await load(); }
-    catch (e) { setErr(e instanceof Error ? e.message : 'Reassign failed'); }
+  async function addInline(status: TaskStatus, title: string) {
+    if (!title.trim()) return;
+    try {
+      await pmApi.createTask(projectId, title.trim(), null, null, null, 'Medium');
+      if (status !== 'ToDo') {
+        const fresh = await pmApi.listProjectTasks(projectId);
+        const newest = fresh.sort((a, b) => b.id - a.id)[0];
+        if (newest) await pmApi.updateTask(newest.id, { status });
+      }
+      setInlineCol(null);
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Create failed');
+    }
+  }
+
+  async function createTask(e: FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    try {
+      await pmApi.createTask(
+        projectId, newTitle, null,
+        newAssignee ? Number(newAssignee) : null, null, newPriority
+      );
+      setNewTitle(''); setNewAssignee(''); setNewPriority('Medium');
+      setShowNewTask(false);
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Task create failed');
+    }
+  }
+
+  async function assignTask(taskId: number, assigneeId: number | null) {
+    try { await pmApi.updateTask(taskId, { assigneeId }); await load(); }
+    catch (e) { setErr(e instanceof Error ? e.message : 'Assign failed'); }
   }
 
   async function delTask(taskId: number) {
@@ -74,249 +124,445 @@ export function ProjectDetail() {
   }
 
   async function searchAndInvite(e: FormEvent) {
-    e.preventDefault(); setErr(null); setInviteResult(null);
+    e.preventDefault();
+    setErr(null); setInviteMsg(null);
     try {
       const r = await pmApi.searchUser(inviteEmail);
       if (r.status === 'available' && r.user) {
         await pmApi.sendInvite(r.user.email, projectId);
-        setInviteResult(`Invite sent to ${r.user.email}.`);
+        setInviteMsg(`Invite sent to ${r.user.name}.`);
         setInviteEmail('');
-      } else if (r.status === 'not_found') {
-        setInviteResult('That email is not registered.');
-      } else if (r.status === 'in_workspace') {
-        setInviteResult('That user is already in this workspace.');
-      } else {
-        setInviteResult('User unavailable (belongs to another company).');
-      }
+        await load();
+      } else if (r.status === 'not_found')    setInviteMsg('No user with that email.');
+      else if (r.status === 'in_workspace')   setInviteMsg('Already in workspace.');
+      else setInviteMsg('User unavailable.');
     } catch (e) { setErr(e instanceof Error ? e.message : 'Invite failed'); }
   }
 
   async function removeMember(userId: number) {
-    if (!confirm('Remove this member from the project?')) return;
+    if (!confirm('Remove this member?')) return;
     try { await pmApi.removeMember(projectId, userId); await load(); }
     catch (e) { setErr(e instanceof Error ? e.message : 'Remove failed'); }
   }
 
+  const isAdminOrPM = user?.role === 'Admin' || user?.role === 'PM';
+  const backTo = user?.role === 'Admin' ? '/admin/dashboard?tab=projects' : '/pm/dashboard';
+  // Assignable team members: all company TMs, excluding the current user if they are a PM
+  const assignableTMs = allTMs.filter((m) => m.id !== user?.userId);
+
   if (!project) {
     return (
-      <div className="space-y-4 page-enter">
+      <div className="animate-fade-in space-y-4">
         <ErrorBanner message={err} />
-        <p className="text-sm text-slate-500">Loading project…</p>
+        <p className="text-sm text-ink-3">Loading project…</p>
       </div>
     );
   }
 
-  const completionPct = progress ? Math.round((progress.completion ?? 0) * 100) : 0;
+  const pct = progress ? Math.round((progress.completion ?? 0) * 100) : 0;
 
   return (
-    <div className="space-y-6 page-enter">
+    <div className="flex flex-col gap-5 animate-fade-in">
+      {/* Breadcrumb */}
+      <Link to={backTo} className="inline-flex items-center gap-1 text-[12px] text-ink-3 hover:text-ink-1 transition-colors self-start">
+        <ChevronLeft className="h-3.5 w-3.5" /> All projects
+      </Link>
+
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <Link to="/pm/dashboard" className="flex items-center gap-1 text-sm text-slate-500 hover:text-brand-600 mb-2 transition-colors">
-            <ChevronLeft className="h-4 w-4" /> Back to projects
-          </Link>
-          <h1 className="text-2xl font-bold text-slate-900">{project.name}</h1>
-          <p className="mt-1 text-sm text-slate-500">{project.description || 'No description.'}</p>
+      <header className="flex items-end justify-between gap-4">
+        <div className="min-w-0">
+          <div className="mb-1.5 flex items-center gap-2.5">
+            <span className={project.status === 'Active' ? 'chip-done badge-dot' : 'chip-todo badge-dot'}>
+              {project.status}
+            </span>
+            <span className="font-mono text-[11px] text-ink-4">PROJ-{project.id}</span>
+          </div>
+          <h1 className="text-[30px] font-semibold leading-[1.1] tracking-[-0.025em] text-ink-1">{project.name}</h1>
+          <p className="mt-1.5 max-w-[720px] text-[14px] text-ink-3">{project.description || 'No description.'}</p>
         </div>
         {progress && (
           <div className="flex items-center gap-3 shrink-0">
-            <CompletionRing percent={completionPct} size={64} strokeWidth={6} label={`${completionPct}%`} />
-            <div className="text-right">
-              <p className="text-xs text-slate-400">Progress</p>
-              <p className="text-sm font-semibold text-slate-700">{progress.done}/{progress.total} done</p>
+            <CompletionRing percent={pct} size={68} strokeWidth={7} label={`${pct}%`} />
+            <div>
+              <div className="text-[10.5px] font-medium uppercase tracking-[0.06em] text-ink-3">Progress</div>
+              <div className="text-[14px] font-semibold text-ink-1">{progress.done} / {progress.total} tasks done</div>
             </div>
           </div>
         )}
-      </div>
+      </header>
 
       <ErrorBanner message={err} />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Left column: members + invite */}
-        <div className="space-y-4">
-          <div className="card space-y-3">
-            <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <UserPlus className="h-4 w-4 text-brand-500" /> Invite member
-            </h2>
-            <p className="text-xs text-slate-500">PM invites always set role to Team Member.</p>
-            <form onSubmit={searchAndInvite} className="space-y-2">
-              <input type="email" className="input" placeholder="user@example.com" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} required />
-              <button className="btn-primary w-full" type="submit">Send invite</button>
-            </form>
-            {inviteResult && <p className="text-xs text-slate-600">{inviteResult}</p>}
-          </div>
-
-          <div className="card">
-            <h2 className="mb-3 text-sm font-semibold text-slate-900">Members ({members.length})</h2>
-            <ul className="space-y-2">
-              {members.map((m) => (
-                <li key={m.id} className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
-                      {m.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-slate-800 truncate">{m.name}</p>
-                      <p className="text-xs text-slate-400 truncate">{m.email}</p>
-                    </div>
-                  </div>
-                  {m.id !== project.pmId && (
-                    <button className="btn-icon shrink-0 text-slate-300 hover:text-rose-500 hover:bg-rose-50" onClick={() => removeMember(m.id)} title="Remove">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        {/* Right column: tasks */}
-        <div className="space-y-4 lg:col-span-2">
-          {/* Add task form */}
-          <div className="card space-y-3">
-            <h2 className="text-sm font-semibold text-slate-900 flex items-center gap-2">
-              <Plus className="h-4 w-4 text-brand-500" /> Add task
-            </h2>
-            <form onSubmit={createTask} className="grid gap-2 md:grid-cols-4">
-              <input className="input md:col-span-2" placeholder="Task title *" value={title} onChange={(e) => setTitle(e.target.value)} required />
-              <input className="input" placeholder="Description" value={description} onChange={(e) => setDescription(e.target.value)} />
-              <select className="input" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-                <option value="">Unassigned</option>
-                {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
-              <button type="submit" className="btn-primary md:col-span-4 w-fit">Add task</button>
-            </form>
-          </div>
-
-          {/* View toggle */}
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-900">Tasks ({tasks.length})</h2>
-            <div className="flex rounded-lg border border-slate-200 overflow-hidden">
-              <button
-                type="button"
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${view === 'list' ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-                onClick={() => setView('list')}
-              >
-                <LayoutList className="h-3.5 w-3.5" /> List
-              </button>
-              <button
-                type="button"
-                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${view === 'board' ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
-                onClick={() => setView('board')}
-              >
-                <Columns3 className="h-3.5 w-3.5" /> Board
-              </button>
-            </div>
-          </div>
-
-          {/* List view */}
-          {view === 'list' && (
-            <div className="card overflow-hidden p-0">
-              <table className="table-base">
-                <thead>
-                  <tr>
-                    <th>Title</th>
-                    <th>Assignee</th>
-                    <th>Status</th>
-                    <th className="text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tasks.length === 0 ? (
-                    <tr><td colSpan={4} className="py-8 text-center text-sm text-slate-400">No tasks yet. Add one above.</td></tr>
-                  ) : tasks.map((t) => (
-                    <tr key={t.id}>
-                      <td>
-                        <p className="font-medium text-slate-900">{t.title}</p>
-                        {t.description && <p className="text-xs text-slate-400 mt-0.5">{t.description}</p>}
-                      </td>
-                      <td>
-                        <select className="input w-auto" value={t.assigneeId ?? ''} onChange={(e) => reassign(t.id, e.target.value ? Number(e.target.value) : null)}>
-                          <option value="">Unassigned</option>
-                          {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                        </select>
-                      </td>
-                      <td>
-                        <select className="input w-auto" value={t.status} onChange={(e) => setStatus(t.id, e.target.value as TaskStatus)}>
-                          <option value="ToDo">To Do</option>
-                          <option value="InProgress">In Progress</option>
-                          <option value="Done">Done</option>
-                        </select>
-                      </td>
-                      <td className="text-right">
-                        <button className="btn-icon text-slate-400 hover:text-rose-500 hover:bg-rose-50" onClick={() => delTask(t.id)}>
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+      {/* Toolbar */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          {members.slice(0, 5).map((m, i) => (
+            <span key={m.id} style={{ marginLeft: i === 0 ? 0 : -10, zIndex: 10 - i }} className="relative">
+              <Avatar name={m.name} size={30} className="ring-[2.5px] ring-surface-50" />
+            </span>
+          ))}
+          {members.length > 5 && (
+            <span className="relative z-0 flex h-[30px] w-[30px] items-center justify-center rounded-full bg-surface-100 text-[10.5px] font-semibold text-ink-3 ring-[2.5px] ring-surface-50" style={{ marginLeft: -10 }}>
+              +{members.length - 5}
+            </span>
           )}
+          <span className="text-[12.5px] text-ink-3 ml-1">{members.length} members</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <ViewToggle value={view} onChange={setView} />
+          {isAdminOrPM && (
+            <button type="button" className="btn-primary" onClick={() => setShowNewTask((s) => !s)}>
+              <Plus className="h-4 w-4" /> New task
+            </button>
+          )}
+        </div>
+      </div>
 
-          {/* Board view */}
-          {view === 'board' && (
-            <div className="grid grid-cols-3 gap-3">
-              {STATUS_ORDER.map((col) => {
-                const colTasks = tasks.filter((t) => t.status === col);
+      {/* Quick-add task form */}
+      {showNewTask && (
+        <form onSubmit={createTask} className="card animate-slide-up border-brand-200 bg-brand-50/30 flex flex-wrap items-end gap-3">
+          <div className="flex-1 min-w-[200px]">
+            <label className="label">Title *</label>
+            <input className="input" placeholder="Task title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} required autoFocus />
+          </div>
+          <div>
+            <label className="label">Assignee</label>
+            <select className="input" title="Assign to" value={newAssignee} onChange={(e) => setNewAssignee(e.target.value)}>
+              <option value="">Unassigned</option>
+              {assignableTMs.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="label">Priority</label>
+            <select className="input" title="Priority" value={newPriority} onChange={(e) => setNewPriority(e.target.value as TaskPriority)}>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" className="btn-primary">Add task</button>
+            <button type="button" className="btn-ghost" onClick={() => setShowNewTask(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-[1fr,300px]">
+        {/* Board / List */}
+        <div>
+          {view === 'board' ? (
+            <div className="grid grid-cols-3 gap-3.5">
+              {STATUS_ORDER.map((status, ci) => {
+                const colTasks = tasks.filter((t) => t.status === status);
+                const isOver = overCol === status;
                 return (
-                  <div key={col} className={`rounded-xl border-t-4 border border-slate-200 bg-white ${COLUMN_COLORS[col]} overflow-hidden`}>
-                    <div className="flex items-center justify-between px-3 py-2.5 border-b border-slate-100">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{STATUS_LABELS[col]}</span>
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
-                        {colTasks.length}
-                      </span>
-                    </div>
-                    <div className="space-y-2 p-2 min-h-[120px]">
-                      {colTasks.map((t) => (
-                        <div key={t.id} className="rounded-lg border border-slate-200 bg-white p-3 shadow-card hover:shadow-card-hover transition-shadow group">
-                          <div className="flex items-start justify-between gap-1">
-                            <p className="text-xs font-semibold text-slate-800 leading-snug">{t.title}</p>
-                            <button
-                              className="shrink-0 opacity-0 group-hover:opacity-100 text-slate-300 hover:text-rose-500 transition-all"
-                              onClick={() => delTask(t.id)}
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
-                          </div>
-                          {t.description && <p className="mt-1 text-xs text-slate-400 line-clamp-2">{t.description}</p>}
-                          <div className="mt-2 flex items-center justify-between gap-1">
-                            <select
-                              className="text-xs border-0 bg-transparent text-slate-500 p-0 focus:outline-none focus:ring-0 cursor-pointer w-full truncate"
-                              value={t.status}
-                              onChange={(e) => setStatus(t.id, e.target.value as TaskStatus)}
-                            >
-                              {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
-                            </select>
-                          </div>
-                          {t.assigneeId && (
-                            <div className="mt-1.5 flex items-center gap-1">
-                              <div className="flex h-4 w-4 items-center justify-center rounded-full bg-brand-100 text-[9px] font-bold text-brand-700">
-                                {members.find((m) => m.id === t.assigneeId)?.name?.[0]?.toUpperCase() ?? '?'}
-                              </div>
-                              <span className="text-xs text-slate-400 truncate">
-                                {members.find((m) => m.id === t.assigneeId)?.name ?? 'Unknown'}
-                              </span>
-                            </div>
-                          )}
+                  <div
+                    key={status}
+                    className={`rounded-2xl p-1 transition-colors duration-200 ${isOver ? 'bg-brand-50' : 'bg-transparent'}`}
+                    style={{ boxShadow: isOver ? 'inset 0 0 0 1px #5346f5' : undefined }}
+                    onDragOver={(e: DragEvent<HTMLDivElement>) => { e.preventDefault(); setOverCol(status); }}
+                    onDragLeave={() => setOverCol((c) => (c === status ? null : c))}
+                    onDrop={(e: DragEvent<HTMLDivElement>) => {
+                      e.preventDefault();
+                      const tid = Number(e.dataTransfer.getData('text/task-id'));
+                      if (tid) void setStatus(tid, status);
+                      setOverCol(null); setDragId(null);
+                    }}
+                  >
+                    <div
+                      className={`flex flex-col gap-2.5 rounded-xl p-3 min-h-[220px] ${COL_TINT[status]} animate-fade-in`}
+                      style={{ animationDelay: `${ci * 0.06}s` }}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className={`h-2 w-2 rounded-full ${COL_DOT[status]}`} />
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-2">{STATUS_LABEL[status]}</span>
+                          <span className="font-mono text-[11px] text-ink-4">{colTasks.length}</span>
                         </div>
-                      ))}
-                      {colTasks.length === 0 && (
-                        <p className="py-4 text-center text-xs text-slate-300">No tasks</p>
+                        {isAdminOrPM && (
+                          <button type="button" title="Add task" onClick={() => setInlineCol(inlineCol === status ? null : status)} className="btn-icon h-6 w-6">
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      {inlineCol === status && (
+                        <InlineCreate onAdd={(t) => addInline(status, t)} onCancel={() => setInlineCol(null)} />
                       )}
+
+                      <div className="flex flex-col gap-2">
+                        {colTasks.map((t, ti) => (
+                          <TaskCard
+                            key={t.id}
+                            task={t}
+                            teamMembers={assignableTMs}
+                            dragging={dragId === t.id}
+                            canEdit={isAdminOrPM}
+                            onDragStart={(e) => { setDragId(t.id); e.dataTransfer.setData('text/task-id', String(t.id)); e.dataTransfer.effectAllowed = 'move'; }}
+                            onDragEnd={() => { setDragId(null); setOverCol(null); }}
+                            onDelete={() => delTask(t.id)}
+                            onAssigneeChange={(id) => assignTask(t.id, id)}
+                            delay={0.1 + ti * 0.04}
+                          />
+                        ))}
+                        {colTasks.length === 0 && inlineCol !== status && (
+                          <div className="rounded-lg border border-dashed border-surface-200 py-4 text-center text-[11.5px] text-ink-4">
+                            Drop tasks here
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
               })}
             </div>
+          ) : (
+            <ListView tasks={tasks} teamMembers={assignableTMs} onStatus={setStatus} onDelete={delTask} onAssigneeChange={assignTask} canEdit={isAdminOrPM} />
           )}
         </div>
-      </div>
 
-      <ChatBox projectId={projectId} title="Project Chat" />
+        {/* Right sidebar */}
+        <aside className="flex flex-col gap-4">
+          {/* Members panel */}
+          <div className="card animate-fade-in">
+            <div className="mb-3">
+              <h3 className="text-[11.5px] font-semibold uppercase tracking-[0.05em] text-ink-2">
+                Members <span className="font-normal text-ink-4">· {members.length}</span>
+              </h3>
+            </div>
+
+            {/* Invite input */}
+            {isAdminOrPM && (
+              <form onSubmit={searchAndInvite} className="mb-3">
+                <input
+                  type="email"
+                  className="input text-[12.5px]"
+                  placeholder="Invite by email…"
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  required
+                />
+                {inviteMsg && <p className="mt-1.5 text-[11px] text-ink-3">{inviteMsg}</p>}
+              </form>
+            )}
+
+            <ul className="flex flex-col gap-0.5">
+              {members.map((m) => {
+                const isPM = m.id === project.pmId;
+                return (
+                  <li key={m.id} className="flex items-center gap-2.5 rounded-lg px-2 py-2 transition-colors hover:bg-surface-50">
+                    <Avatar name={m.name} size={28} />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[12.5px] font-medium text-ink-1">{m.name}</div>
+                      <div className="text-[10.5px] text-ink-4">{isPM ? 'Project Manager' : 'Team Member'}</div>
+                    </div>
+                    {isPM ? (
+                      <span className="chip-brand text-[10px] px-1.5 py-0.5">PM</span>
+                    ) : isAdminOrPM ? (
+                      <button type="button" title="Remove member" onClick={() => removeMember(m.id)} className="btn-icon h-5 w-5 opacity-30 hover:opacity-100 hover:bg-rose-50 hover:text-rose-500">
+                        <X className="h-3 w-3" />
+                      </button>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* Project chat */}
+          <ChatBox projectId={projectId} title="Project chat" />
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Sub-components ─────────────────────────────────────── */
+
+function ViewToggle({ value, onChange }: { value: 'list' | 'board'; onChange: (v: 'list' | 'board') => void }) {
+  return (
+    <div className="inline-flex rounded-lg border border-surface-200 bg-surface-50 p-0.5">
+      {([['board', 'Board', Columns3], ['list', 'List', LayoutList]] as const).map(([k, label, Icon]) => {
+        const active = value === k;
+        return (
+          <button key={k} type="button" onClick={() => onChange(k)}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[12px] font-medium transition-all ${active ? 'bg-white text-ink-1 shadow-card' : 'text-ink-3 hover:text-ink-1'}`}
+          >
+            <Icon className="h-3.5 w-3.5" />{label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function InlineCreate({ onAdd, onCancel }: { onAdd: (t: string) => void; onCancel: () => void }) {
+  const [v, setV] = useState('');
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); onAdd(v); }}
+      className="flex flex-col gap-1.5 rounded-lg border border-brand-500 bg-white p-2 animate-slide-up"
+      style={{ boxShadow: '0 0 0 4px rgba(83,70,245,.12)' }}
+    >
+      <input autoFocus value={v} onChange={(e) => setV(e.target.value)} placeholder="What needs doing?" className="border-0 px-2 py-1 text-[12.5px] outline-none placeholder:text-ink-4" />
+      <div className="flex justify-end gap-1.5">
+        <button type="button" onClick={onCancel} className="btn-ghost px-2.5 py-1 text-[11.5px]">Cancel</button>
+        <button type="submit" className="btn-primary px-2.5 py-1 text-[11.5px]">Add</button>
+      </div>
+    </form>
+  );
+}
+
+interface CardProps {
+  task: Task;
+  teamMembers: User[];
+  dragging: boolean;
+  canEdit: boolean;
+  onDragStart: (e: DragEvent<HTMLDivElement>) => void;
+  onDragEnd: () => void;
+  onDelete: () => void;
+  onAssigneeChange: (assigneeId: number | null) => void;
+  delay?: number;
+}
+
+function TaskCard({ task, teamMembers, dragging, canEdit, onDragStart, onDragEnd, onDelete, onAssigneeChange, delay = 0 }: CardProps) {
+  const assignee = task.assigneeId ? teamMembers.find((m) => m.id === task.assigneeId) : null;
+  const priority = (task.priority ?? 'Medium') as TaskPriority;
+
+  return (
+    <div
+      draggable
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      className={`group cursor-grab rounded-xl border border-surface-200 bg-white p-3 shadow-card transition-all duration-200 hover:-translate-y-px hover:shadow-card-hover active:cursor-grabbing animate-slide-up ${dragging ? 'opacity-30 scale-[.97]' : ''}`}
+      style={{ animationDelay: `${delay}s` }}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[13px] font-medium leading-snug text-ink-1">{task.title}</p>
+        {canEdit && (
+          <button
+            type="button"
+            title="Delete task"
+            onClick={onDelete}
+            className="btn-icon h-5 w-5 opacity-0 transition-opacity group-hover:opacity-60 hover:!opacity-100 hover:text-rose-500 shrink-0"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        )}
+      </div>
+      {task.description && (
+        <p className="mt-1.5 text-[11.5px] leading-snug text-ink-3 line-clamp-2">{task.description}</p>
+      )}
+      <div className="mt-2.5 flex items-center justify-between gap-2">
+        <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10.5px] font-semibold ${PRIORITY_STYLE[priority]}`}>
+          {priority === 'High' && <span className="mr-1 text-rose-500">⚑</span>}
+          {priority}
+        </span>
+        {canEdit ? (
+          <select
+            title="Assignee"
+            className="max-w-[120px] rounded-lg border border-surface-200 bg-surface-50 px-1.5 py-0.5 text-[11px] text-ink-2 focus:outline-none focus:ring-1 focus:ring-brand-400"
+            value={task.assigneeId ?? ''}
+            onChange={(e) => onAssigneeChange(e.target.value ? Number(e.target.value) : null)}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <option value="">Unassigned</option>
+            {teamMembers.map((m) => (
+              <option key={m.id} value={m.id}>{m.name.split(' ')[0]}</option>
+            ))}
+          </select>
+        ) : assignee ? (
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] text-ink-3">{assignee.name.split(' ')[0]}</span>
+            <Avatar name={assignee.name} size={20} />
+          </div>
+        ) : (
+          <span className="text-[11px] text-ink-4">Unassigned</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ListView({ tasks, teamMembers, onStatus, onDelete, onAssigneeChange, canEdit }: {
+  tasks: Task[];
+  teamMembers: User[];
+  onStatus: (id: number, s: TaskStatus) => void;
+  onDelete: (id: number) => void;
+  onAssigneeChange: (taskId: number, assigneeId: number | null) => void;
+  canEdit: boolean;
+}) {
+  return (
+    <div className="card overflow-hidden p-0">
+      <table className="table-base">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Assignee</th>
+            <th>Priority</th>
+            <th>Status</th>
+            {canEdit && <th className="text-right">Actions</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {tasks.length === 0 ? (
+            <tr><td colSpan={canEdit ? 5 : 4} className="py-8 text-center text-sm text-ink-4">No tasks yet.</td></tr>
+          ) : tasks.map((t, i) => {
+            const assignee = t.assigneeId ? teamMembers.find((m) => m.id === t.assigneeId) : null;
+            const priority = (t.priority ?? 'Medium') as TaskPriority;
+            return (
+              <tr key={t.id} className="animate-slide-up" style={{ animationDelay: `${i * 0.03}s` }}>
+                <td>
+                  <p className="text-[13px] font-medium text-ink-1">{t.title}</p>
+                  {t.description && <p className="mt-0.5 text-[11.5px] text-ink-3">{t.description}</p>}
+                </td>
+                <td>
+                  {canEdit ? (
+                    <select
+                      title="Assignee"
+                      className="input w-auto"
+                      value={t.assigneeId ?? ''}
+                      onChange={(e) => onAssigneeChange(t.id, e.target.value ? Number(e.target.value) : null)}
+                    >
+                      <option value="">Unassigned</option>
+                      {teamMembers.map((m) => (
+                        <option key={m.id} value={m.id}>{m.name}</option>
+                      ))}
+                    </select>
+                  ) : assignee ? (
+                    <div className="flex items-center gap-2">
+                      <Avatar name={assignee.name} size={22} />
+                      <span className="text-[12.5px] text-ink-2">{assignee.name}</span>
+                    </div>
+                  ) : <span className="text-ink-4">—</span>}
+                </td>
+                <td>
+                  <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10.5px] font-semibold ${PRIORITY_STYLE[priority]}`}>
+                    {priority}
+                  </span>
+                </td>
+                <td>
+                  {canEdit ? (
+                    <select title="Task status" className="input w-auto" value={t.status} onChange={(e) => onStatus(t.id, e.target.value as TaskStatus)}>
+                      <option value="ToDo">To Do</option>
+                      <option value="InProgress">In Progress</option>
+                      <option value="Done">Done</option>
+                    </select>
+                  ) : (
+                    <span className="text-[12px] text-ink-2">{t.status}</span>
+                  )}
+                </td>
+                {canEdit && (
+                  <td className="text-right">
+                    <button type="button" title="Delete task" onClick={() => onDelete(t.id)} className="btn-icon hover:bg-rose-50 hover:text-rose-500">
+                      <X className="h-4 w-4" />
+                    </button>
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

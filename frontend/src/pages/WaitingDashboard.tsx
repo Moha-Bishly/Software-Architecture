@@ -80,10 +80,14 @@ export function WaitingDashboard() {
                   <Mail className="h-5 w-5 text-amber-600" />
                 </div>
                 <div>
-                  <p className="font-semibold text-slate-900">Workspace #{inv.companyId}</p>
+                  <p className="font-semibold text-slate-900">{inv.companyName}</p>
                   <p className="text-xs text-slate-500">
-                    Role: <span className="font-medium">{inv.role}</span>
-                    {inv.projectId && <> · Project #{inv.projectId}</>}
+                    From <span className="font-medium">{inv.fromUserName}</span>
+                    {' · '}Invited as{' '}
+                    <span className="font-medium">
+                      {inv.role === 'PM' ? 'Project Manager' : 'Team Member'}
+                    </span>
+                    {inv.projectName && <> · {inv.projectName}</>}
                   </p>
                 </div>
               </div>

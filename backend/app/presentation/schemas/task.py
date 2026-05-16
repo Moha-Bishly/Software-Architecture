@@ -12,6 +12,7 @@ class TaskCreateRequest(BaseModel):
     description: Optional[str] = None
     assigneeId: Optional[int] = None
     dueDate: Optional[datetime] = None
+    priority: Optional[str] = "Medium"  # Low | Medium | High
 
 
 class TaskUpdateRequest(BaseModel):
@@ -20,6 +21,7 @@ class TaskUpdateRequest(BaseModel):
     status: Optional[str] = None  # ToDo | InProgress | Done
     assigneeId: Optional[int] = None
     dueDate: Optional[datetime] = None
+    priority: Optional[str] = None  # Low | Medium | High
 
 
 class TaskStatusUpdateRequest(BaseModel):
@@ -31,6 +33,7 @@ class TaskResponse(BaseModel):
     title: str
     description: Optional[str]
     status: str
+    priority: str
     projectId: int
     assigneeId: Optional[int]
     companyId: int

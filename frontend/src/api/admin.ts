@@ -37,12 +37,24 @@ export const adminApi = {
   cancelInvite: (id: number) =>
     request<Invite>(`/admin/invites/${id}`, { method: 'DELETE' }),
 
+  activity: () =>
+    request<Array<{
+      type: string;
+      actor: string;
+      subject: string;
+      detail: string;
+      timeAgo: string;
+    }>>('/admin/activity'),
+
   reports: () =>
     request<{
       companyId: number;
-      projects: number;
-      tasks: number;
+      activeProjects: number;
+      openTasks: number;
+      doneThisWeek: number;
+      pendingInvites: number;
       doneTasks: number;
+      tasks: number;
       completionRate: number;
     }>('/admin/reports'),
 };
