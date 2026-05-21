@@ -28,6 +28,14 @@ class TaskRepository:
             .all()
         )
 
+    def has_task_in_project(self, *, user_id: int, project_id: int) -> bool:
+        return (
+            self.db.query(Task)
+            .filter(Task.assignee_id == user_id, Task.project_id == project_id)
+            .first()
+            is not None
+        )
+
     def list_for_assignee(self, *, user_id: int, company_id: int) -> list[Task]:
         return (
             self.db.query(Task)
@@ -45,6 +53,7 @@ class TaskRepository:
         company_id: int,
         assignee_id: int | None,
         due_date: datetime | None,
+        priority: str = "Medium",
     ) -> Task:
         task = Task(
             title=title,
@@ -54,6 +63,7 @@ class TaskRepository:
             assignee_id=assignee_id,
             due_date=due_date,
             status=TaskStatus.TODO.value,
+            priority=priority,
         )
         self.db.add(task)
         self.db.flush()
@@ -68,6 +78,7 @@ class TaskRepository:
         status: TaskStatus | None = None,
         assignee_id: int | None = None,
         due_date: datetime | None = None,
+        priority: str | None = None,
     ) -> Task:
         if title is not None:
             task.title = title
@@ -79,6 +90,8 @@ class TaskRepository:
             task.assignee_id = assignee_id
         if due_date is not None:
             task.due_date = due_date
+        if priority is not None:
+            task.priority = priority
         self.db.flush()
         return task
 

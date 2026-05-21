@@ -45,6 +45,7 @@ def task_dto(t: Task) -> TaskResponse:
         title=t.title,
         description=t.description,
         status=t.status,
+        priority=t.priority,
         projectId=t.project_id,
         assigneeId=t.assignee_id,
         companyId=t.company_id,
@@ -54,13 +55,26 @@ def task_dto(t: Task) -> TaskResponse:
     )
 
 
+def _full_name(user: object) -> str:
+    parts = [getattr(user, "name", "")]
+    surname = getattr(user, "surname", None)
+    if surname:
+        parts.append(surname)
+    return " ".join(p for p in parts if p)
+
+
 def invite_dto(i: Invite) -> InviteResponse:
     return InviteResponse(
         id=i.id,
         fromUserId=i.from_user_id,
+        fromUserName=_full_name(i.from_user),
         toUserId=i.to_user_id,
+        toUserName=_full_name(i.to_user),
+        toUserEmail=i.to_user.email,
         companyId=i.company_id,
+        companyName=i.company.name,
         projectId=i.project_id,
+        projectName=i.project.name if i.project else None,
         role=i.role,
         status=i.status,
         sentAt=i.sent_at,

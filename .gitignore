@@ -16,7 +16,12 @@ frontend/.vite/
 # OS
 .DS_Store
 Thumbs.db
+__MACOSX/
+Software Architecture Project/
+backend/_metadata.json
+backend/package.json
 
 # IDE
 .vscode/
 .idea/
+*.tsbuildinfo

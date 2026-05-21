@@ -21,9 +21,14 @@ class PMInviteRequest(BaseModel):
 class InviteResponse(BaseModel):
     id: int
     fromUserId: int
+    fromUserName: str
     toUserId: int
+    toUserName: str
+    toUserEmail: str
     companyId: int
+    companyName: str
     projectId: Optional[int]
+    projectName: Optional[str]
     role: str
     status: str
     sentAt: datetime

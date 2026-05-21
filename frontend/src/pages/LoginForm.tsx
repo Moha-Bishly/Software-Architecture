@@ -1,8 +1,9 @@
 import { FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronLeft, CheckSquare, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAuth, defaultRouteForRole } from '@/auth/AuthContext';
 import { ErrorBanner } from '@/components/ErrorBanner';
+import { LogoMark, Wordmark } from '@/components/Logo';
 
 interface Props {
   title: string;
@@ -15,6 +16,7 @@ export function LoginForm({ title, subtitle, expectedRoleHint }: Props) {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   async function onSubmit(e: FormEvent) {
@@ -26,77 +28,108 @@ export function LoginForm({ title, subtitle, expectedRoleHint }: Props) {
         setErr('This account is not an Admin. Redirecting to the correct dashboard.');
       }
       navigate(defaultRouteForRole(result.role, result.companyId), { replace: true });
-    } catch (e: unknown) {
+    } catch (e) {
       setErr(e instanceof Error ? e.message : 'Login failed');
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-md animate-fade-in">
-        {/* Logo */}
-        <div className="mb-8 flex flex-col items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600 shadow-glow-brand">
-            <CheckSquare className="h-6 w-6 text-white" />
-          </div>
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-            <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
-          </div>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-surface-50 px-4">
+      {/* Subtle backdrop accents */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -left-40 top-40 h-[480px] w-[480px] rounded-full opacity-30"
+        style={{ filter: 'blur(80px)', background: 'radial-gradient(circle, #c9b8ff, transparent 70%)' }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-40 -bottom-40 h-[480px] w-[480px] rounded-full opacity-30"
+        style={{ filter: 'blur(80px)', background: 'radial-gradient(circle, #b3d4ff, transparent 70%)' }}
+      />
+
+      <div className="relative w-full max-w-[400px] animate-fade-in">
+        {/* Logo lockup */}
+        <div className="mb-7 flex items-center gap-2.5">
+          <LogoMark size={32} />
+          <Wordmark size={15} className="text-ink-1" />
         </div>
 
-        <form onSubmit={onSubmit} className="card space-y-5">
+        <Link to="/login" className="mb-2 inline-flex items-center gap-1 text-[12px] text-ink-3 hover:text-ink-1 transition-colors">
+          <ArrowLeft className="h-3.5 w-3.5" /> Back
+        </Link>
+
+        <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-ink-1">{title}</h1>
+        <p className="mt-1.5 text-[14px] text-ink-3">{subtitle}</p>
+
+        <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-3.5">
           <div>
-            <label className="label" htmlFor="email">Email address</label>
+            <label className="label" htmlFor="email">Email</label>
             <input
               id="email"
               type="email"
               autoComplete="email"
               required
               className="input"
-              placeholder="you@example.com"
+              placeholder="you@company.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
 
           <div>
-            <label className="label" htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              className="input"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="label !mb-0" htmlFor="password">Password</label>
+              <a href="#" className="text-[11.5px] text-ink-3 hover:text-ink-1">Forgot?</a>
+            </div>
+            <div className="relative">
+              <input
+                id="password"
+                type={showPw ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                className="input pr-10"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPw((s) => !s)}
+                className="btn-icon absolute right-1 top-1 h-[34px] w-[34px]"
+                aria-label={showPw ? 'Hide password' : 'Show password'}
+              >
+                {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
 
-          <button type="submit" className="btn-primary w-full" disabled={loading}>
+          <button type="submit" className="btn-primary mt-1 h-10 w-full" disabled={loading}>
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Signing in…
+                Signing you in…
               </>
             ) : (
-              'Sign in'
+              <>
+                Sign in <ArrowRight className="h-4 w-4" />
+              </>
             )}
           </button>
-
-          <div className="flex items-center justify-between text-sm">
-            <Link to="/login" className="flex items-center gap-1 text-slate-500 hover:text-slate-700 transition-colors">
-              <ChevronLeft className="h-3.5 w-3.5" />
-              Back
-            </Link>
-            {expectedRoleHint !== 'Admin' && (
-              <Link to="/register" className="text-brand-600 hover:underline font-medium">
-                Create an account
-              </Link>
-            )}
-          </div>
         </form>
+
+        {expectedRoleHint !== 'Admin' && (
+          <p className="mt-5 text-center text-[13px] text-ink-3">
+            Don't have an account?{' '}
+            <Link to="/register" className="font-medium text-brand-700 hover:underline">
+              Create one free
+            </Link>
+          </p>
+        )}
+
+        <p className="mt-6 text-center text-[11.5px] text-ink-4">
+          Protected by reCAPTCHA · <a href="#" className="hover:text-ink-3">Privacy</a> ·{' '}
+          <a href="#" className="hover:text-ink-3">Terms</a>
+        </p>
       </div>
 
       <ErrorBanner message={err} />

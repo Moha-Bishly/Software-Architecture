@@ -1,29 +1,19 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { Search, UserPlus, ShieldAlert } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ChevronRight, UserMinus, UserX } from 'lucide-react';
 import { adminApi } from '@/api/admin';
 import { useAuth } from '@/auth/AuthContext';
+import { Avatar } from '@/components/Avatar';
 import { ErrorBanner } from '@/components/ErrorBanner';
 import { SkeletonRow } from '@/components/Skeleton';
-import type { Role, User, UserSearchResponse } from '@/types';
-
-function Avatar({ name }: { name: string }) {
-  const initials = name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
-  return (
-    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-semibold text-brand-700">
-      {initials}
-    </div>
-  );
-}
+import type { Role, User } from '@/types';
 
 export function UserManagement() {
   const { user: me } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
-  const [searchEmail, setSearchEmail] = useState('');
-  const [searchResult, setSearchResult] = useState<UserSearchResponse | null>(null);
-  const [inviteRole, setInviteRole] = useState<Role>('TeamMember');
-  const [inviteProjectId, setInviteProjectId] = useState('');
+  const [changingRole, setChangingRole] = useState<number | null>(null);
+  const [actingOn, setActingOn] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -37,140 +27,58 @@ export function UserManagement() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function search(e: FormEvent) {
-    e.preventDefault();
-    setErr(null);
-    setSearchResult(null);
+  async function changeRole(userId: number, role: Role) {
+    setChangingRole(userId);
     try {
-      setSearchResult(await adminApi.searchUser(searchEmail));
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Search failed');
-    }
-  }
-
-  async function sendInvite() {
-    if (!searchResult?.user) return;
-    try {
-      await adminApi.sendInvite(searchResult.user.email, inviteRole, inviteProjectId ? Number(inviteProjectId) : null);
-      setSearchResult({ status: 'unavailable' });
-      setSearchEmail('');
-      setInviteProjectId('');
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Invite failed');
-    }
-  }
-
-  async function changeRole(id: number, role: Role) {
-    try {
-      await adminApi.changeRole(id, role);
+      await adminApi.changeRole(userId, role);
       await load();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Role change failed');
+    } finally {
+      setChangingRole(null);
     }
   }
 
-  async function deactivate(id: number) {
+  async function deactivate(userId: number, isActive: boolean) {
+    if (!confirm(isActive ? 'Deactivate this user?' : 'Reactivate this user?')) return;
+    setActingOn(userId);
     try {
-      await adminApi.deactivateUser(id);
+      await adminApi.deactivateUser(userId);
       await load();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Deactivate failed');
+      setErr(e instanceof Error ? e.message : 'Action failed');
+    } finally {
+      setActingOn(null);
     }
   }
 
-  async function remove(id: number) {
-    if (!confirm('Remove this user from the workspace?')) return;
+  async function remove(userId: number) {
+    if (!confirm('Remove this user from the workspace? This cannot be undone.')) return;
+    setActingOn(userId);
     try {
-      await adminApi.removeUser(id);
+      await adminApi.removeUser(userId);
       await load();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Remove failed');
+    } finally {
+      setActingOn(null);
     }
   }
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-4">
       <ErrorBanner message={err} />
 
-      {/* Invite card */}
-      <div className="card space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50">
-            <UserPlus className="h-4 w-4 text-brand-600" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">Invite a registered user</h2>
-            <p className="text-xs text-slate-500">Search by email, then choose a role.</p>
-          </div>
-        </div>
-
-        <form onSubmit={search} className="flex flex-wrap gap-2">
-          <div className="relative flex-1 min-w-[16rem]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="email"
-              placeholder="user@example.com"
-              value={searchEmail}
-              onChange={(e) => setSearchEmail(e.target.value)}
-              className="input pl-9"
-              required
-            />
-          </div>
-          <button className="btn-primary" type="submit">Search</button>
-        </form>
-
-        {searchResult && (
-          <div className="rounded-xl bg-slate-50 border border-slate-100 p-4 text-sm">
-            {searchResult.status === 'not_found' && (
-              <p className="text-slate-500">No registered user has that email. They must register first.</p>
-            )}
-            {searchResult.status === 'unavailable' && (
-              <p className="text-slate-500">That user already belongs to another company — cannot invite.</p>
-            )}
-            {searchResult.status === 'in_workspace' && (
-              <p className="text-slate-500">{searchResult.user?.name} is already in your workspace.</p>
-            )}
-            {searchResult.status === 'available' && searchResult.user && (
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="flex items-center gap-2">
-                  <Avatar name={searchResult.user.name} />
-                  <div>
-                    <p className="font-semibold text-slate-900">{searchResult.user.name}</p>
-                    <p className="text-xs text-slate-500">{searchResult.user.email}</p>
-                  </div>
-                </div>
-                <div>
-                  <label className="label" htmlFor="invite-role">Role to offer</label>
-                  <select id="invite-role" className="input" value={inviteRole} onChange={(e) => setInviteRole(e.target.value as Role)}>
-                    <option value="TeamMember">Team Member</option>
-                    <option value="PM">Project Manager</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="label">Project (optional)</label>
-                  <input className="input" placeholder="Project ID" value={inviteProjectId} onChange={(e) => setInviteProjectId(e.target.value)} />
-                </div>
-                <button type="button" className="btn-primary" onClick={sendInvite}>Send invite</button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Members table */}
       <div className="card overflow-hidden p-0">
-        <div className="px-6 py-4 border-b border-slate-100">
-          <h2 className="text-sm font-semibold text-slate-900">Workspace members</h2>
-        </div>
         <div className="overflow-x-auto">
           <table className="table-base">
             <thead>
               <tr>
-                <th>Member</th>
+                <th>Name</th>
                 <th>Email</th>
                 <th>Role</th>
                 <th>Status</th>
-                <th className="text-right">Actions</th>
+                <th><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -179,36 +87,39 @@ export function UserManagement() {
               ) : users.map((u) => {
                 const isSelf = u.id === me?.userId;
                 const isAdmin = u.role === 'Admin';
+                const canChangeRole = !isAdmin && !isSelf;
                 return (
-                  <tr key={u.id}>
+                  <tr key={u.id} className="group">
                     <td>
                       <div className="flex items-center gap-3">
-                        <Avatar name={u.name} />
-                        <div>
-                          <p className="font-medium text-slate-900">
-                            {u.name}
-                            {isSelf && <span className="ml-1.5 text-xs font-normal text-slate-400">(you)</span>}
-                          </p>
-                        </div>
+                        <Avatar name={u.name} size={32} />
+                        <span className="font-medium text-ink-1">
+                          {u.name}
+                          {isSelf && <span className="ml-1.5 text-[11px] font-normal text-ink-4">(you)</span>}
+                        </span>
                       </div>
                     </td>
-                    <td className="text-slate-500">{u.email}</td>
+                    <td className="text-ink-3">{u.email}</td>
                     <td>
-                      {isAdmin ? (
-                        <span className="badge-admin flex items-center gap-1 w-fit">
-                          <ShieldAlert className="h-3 w-3" />Admin
-                        </span>
-                      ) : (
+                      {canChangeRole ? (
                         <select
-                          aria-label={`Role for ${u.name}`}
-                          className="input w-auto"
+                          title="Change role"
                           value={u.role}
-                          disabled={isSelf}
+                          disabled={changingRole === u.id}
                           onChange={(e) => changeRole(u.id, e.target.value as Role)}
+                          className={`rounded-full border px-2.5 py-0.5 text-[11.5px] font-semibold cursor-pointer transition-colors focus:outline-none focus:ring-2 focus:ring-brand-400/40 ${
+                            u.role === 'PM'
+                              ? 'border-brand-200 bg-brand-50 text-brand-700'
+                              : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                          } ${changingRole === u.id ? 'opacity-50' : ''}`}
                         >
-                          <option value="PM">PM</option>
+                          <option value="PM">Project Manager</option>
                           <option value="TeamMember">Team Member</option>
                         </select>
+                      ) : (
+                        <span className={isAdmin ? 'chip-brand' : u.role === 'PM' ? 'chip-brand' : 'chip-done'}>
+                          {isAdmin ? 'Admin' : u.role === 'PM' ? 'Project Manager' : 'Team Member'}
+                        </span>
                       )}
                     </td>
                     <td>
@@ -217,18 +128,31 @@ export function UserManagement() {
                       </span>
                     </td>
                     <td className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {u.isActive && !isAdmin && !isSelf && (
-                          <button type="button" className="btn-ghost text-xs py-1 px-2" onClick={() => deactivate(u.id)}>
-                            Deactivate
+                      {!isSelf && !isAdmin && (
+                        <div className="flex items-center justify-end gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                          <button
+                            type="button"
+                            title={u.isActive ? 'Deactivate user' : 'Reactivate user'}
+                            disabled={actingOn === u.id}
+                            onClick={() => deactivate(u.id, u.isActive)}
+                            className={`btn-icon h-7 w-7 ${u.isActive ? 'hover:text-amber-600 hover:bg-amber-50' : 'hover:text-emerald-600 hover:bg-emerald-50'}`}
+                          >
+                            <UserMinus className="h-3.5 w-3.5" />
                           </button>
-                        )}
-                        {!isAdmin && !isSelf && (
-                          <button type="button" className="btn-danger text-xs py-1 px-2" onClick={() => remove(u.id)}>
-                            Remove
+                          <button
+                            type="button"
+                            title="Remove from workspace"
+                            disabled={actingOn === u.id}
+                            onClick={() => remove(u.id)}
+                            className="btn-icon h-7 w-7 hover:text-rose-600 hover:bg-rose-50"
+                          >
+                            <UserX className="h-3.5 w-3.5" />
                           </button>
-                        )}
-                      </div>
+                        </div>
+                      )}
+                      {(isSelf || isAdmin) && (
+                        <ChevronRight className="h-4 w-4 text-ink-4 opacity-0 transition-opacity group-hover:opacity-100" />
+                      )}
                     </td>
                   </tr>
                 );

@@ -21,6 +21,7 @@ from app.resource.orm.user import User
 from app.resource.repositories.chat_repository import ChatRepository
 from app.resource.repositories.project_member_repository import ProjectMemberRepository
 from app.resource.repositories.project_repository import ProjectRepository
+from app.resource.repositories.task_repository import TaskRepository
 from app.resource.repositories.user_repository import UserRepository
 
 
@@ -30,6 +31,7 @@ class ChatService:
         self.chat = ChatRepository(db)
         self.projects = ProjectRepository(db)
         self.members = ProjectMemberRepository(db)
+        self.tasks = TaskRepository(db)
         self.users = UserRepository(db)
 
     def _assert_project_access(self, principal: TokenPayload, project_id: int) -> None:
@@ -46,8 +48,10 @@ class ChatService:
             if project.pm_id != principal.user_id:
                 raise ForbiddenError("PMs may only chat in their own projects")
             return
-        # Team Member — must be a member of the project
-        if not self.members.exists(project_id=project_id, user_id=principal.user_id):
+        # Team Member — must be a project member OR have a task assigned in the project
+        is_member = self.members.exists(project_id=project_id, user_id=principal.user_id)
+        has_task = self.tasks.has_task_in_project(user_id=principal.user_id, project_id=project_id)
+        if not is_member and not has_task:
             raise ForbiddenError("You are not a member of this project")
 
     def list_messages(

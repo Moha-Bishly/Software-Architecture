@@ -14,11 +14,12 @@ export const pmApi = {
     title: string,
     description: string | null,
     assigneeId: number | null,
-    dueDate: string | null
+    dueDate: string | null,
+    priority: string = 'Medium'
   ) =>
     request<Task>(`/projects/${projectId}/tasks`, {
       method: 'POST',
-      body: { title, description, assigneeId, dueDate },
+      body: { title, description, assigneeId, dueDate, priority },
     }),
 
   updateTask: (
@@ -29,6 +30,7 @@ export const pmApi = {
       status?: 'ToDo' | 'InProgress' | 'Done';
       assigneeId?: number | null;
       dueDate?: string | null;
+      priority?: string;
     }
   ) => request<Task>(`/tasks/${taskId}`, { method: 'PATCH', body: patch }),
 
@@ -37,6 +39,7 @@ export const pmApi = {
 
   listMembers: (projectId: number) =>
     request<User[]>(`/projects/${projectId}/members`),
+  listTeamMembers: () => request<User[]>('/users/team-members'),
 
   removeMember: (projectId: number, userId: number) =>
     request<void>(`/projects/${projectId}/members/${userId}`, { method: 'DELETE' }),

@@ -6,6 +6,7 @@ import { LoginSplit } from '@/pages/LoginSplit';
 import { LoginAdmin } from '@/pages/LoginAdmin';
 import { LoginUser } from '@/pages/LoginUser';
 import { Register } from '@/pages/Register';
+import { RegisterAdmin } from '@/pages/RegisterAdmin';
 import { WaitingDashboard } from '@/pages/WaitingDashboard';
 import { AdminDashboard } from '@/pages/admin/AdminDashboard';
 import { PMDashboard } from '@/pages/pm/PMDashboard';
@@ -29,6 +30,7 @@ export function App() {
           <Route path="/login/admin" element={<LoginAdmin />} />
           <Route path="/login/user" element={<LoginUser />} />
           <Route path="/register" element={<Register />} />
+          <Route path="/register/admin" element={<RegisterAdmin />} />
 
           {/* Authenticated routes share the Layout chrome */}
           <Route element={<Layout />}>
@@ -36,6 +38,9 @@ export function App() {
 
             <Route element={<ProtectedRoute roles={['TeamMember']} />}>
               <Route path="/waiting" element={<WaitingDashboard />} />
+            </Route>
+
+            <Route element={<ProtectedRoute roles={['TeamMember', 'Admin', 'PM']} />}>
               <Route path="/member/dashboard" element={<MemberDashboard />} />
             </Route>
 
@@ -45,6 +50,9 @@ export function App() {
 
             <Route element={<ProtectedRoute roles={['PM', 'Admin']} />}>
               <Route path="/pm/dashboard" element={<PMDashboard />} />
+            </Route>
+
+            <Route element={<ProtectedRoute roles={['PM', 'Admin', 'TeamMember']} />}>
               <Route path="/pm/projects/:id" element={<ProjectDetail />} />
             </Route>
           </Route>

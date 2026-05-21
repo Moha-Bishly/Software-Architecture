@@ -4,34 +4,45 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Brand — deep indigo / violet. Matches the prototype's "indigo" accent.
         brand: {
-          50:  '#eef4ff',
-          100: '#dbe6ff',
-          200: '#bfcfff',
-          300: '#93abff',
-          400: '#607bff',
-          500: '#3b5bff',
-          600: '#2a3ff5',
-          700: '#1d2ed8',
-          800: '#1a27ae',
-          900: '#1c2789',
-          950: '#121655',
+          50:  '#eef0ff',
+          100: '#dde1ff',
+          200: '#bcc3ff',
+          300: '#9099ff',
+          400: '#6c6dff',
+          500: '#5346f5',
+          600: '#4233dd',
+          700: '#3526b8',
+          800: '#2c2393',
+          900: '#272376',
+          950: '#181246',
         },
+        // Warm-tinted neutrals (off-white, not pure gray)
         surface: {
-          DEFAULT: '#f8fafc',
-          50:  '#f8fafc',
-          100: '#f1f5f9',
+          DEFAULT: '#fafaf7',
+          50:  '#fafaf7',
+          100: '#f5f5f1',
+          200: '#ecece6',
+        },
+        ink: {
+          1: '#1c1d29',  // primary
+          2: '#414352',  // secondary
+          3: '#6a6d80',  // tertiary
+          4: '#9598a8',  // muted
         },
         sidebar: {
-          bg:            '#0f172a',
-          hover:         '#1e293b',
-          active:        '#2a3ff5',
-          text:          '#94a3b8',
-          'text-active': '#ffffff',
+          bg:        '#1a1c28',
+          'bg-2':    '#23253a',
+          fg:        '#9b9eb4',
+          'fg-mute': '#6a6d80',
+          border:    '#2a2c40',
+          active:    '#2d2c4f',
         },
       },
       fontFamily: {
         sans: [
+          'Geist',
           'Inter',
           'ui-sans-serif',
           'system-ui',
@@ -39,19 +50,37 @@ export default {
           'BlinkMacSystemFont',
           'Segoe UI',
           'Helvetica Neue',
-          'Arial',
           'sans-serif',
+        ],
+        mono: [
+          'Geist Mono',
+          'ui-monospace',
+          'SFMono-Regular',
+          'Menlo',
+          'monospace',
+        ],
+        serif: [
+          'Instrument Serif',
+          'ui-serif',
+          'Georgia',
+          'serif',
         ],
       },
       boxShadow: {
-        card:         '0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06)',
-        'card-hover': '0 4px 12px 0 rgb(0 0 0 / 0.08), 0 2px 4px -1px rgb(0 0 0 / 0.06)',
-        dropdown:     '0 8px 24px -4px rgb(0 0 0 / 0.12), 0 4px 8px -2px rgb(0 0 0 / 0.08)',
-        'glow-brand': '0 0 20px rgb(42 63 245 / 0.25)',
+        card:         '0 1px 0 rgba(15,15,25,.02), 0 1px 3px rgba(15,15,25,.04)',
+        'card-hover': '0 1px 0 rgba(15,15,25,.02), 0 6px 16px -6px rgba(15,15,25,.08), 0 2px 6px rgba(15,15,25,.03)',
+        dropdown:     '0 2px 0 rgba(15,15,25,.02), 0 20px 40px -16px rgba(15,15,25,.18), 0 4px 12px rgba(15,15,25,.06)',
+        'glow-brand': '0 6px 20px -6px rgba(83,70,245,.45), inset 0 1px 0 rgba(255,255,255,.28)',
+        'inset-soft': 'inset 0 1px 0 rgba(255,255,255,.5)',
       },
       borderRadius: {
         xl2: '1rem',
         xl3: '1.25rem',
+      },
+      transitionTimingFunction: {
+        'out-expo':   'cubic-bezier(.22, 1, .36, 1)',
+        'spring':     'cubic-bezier(.34, 1.56, .64, 1)',
+        'in-out-soft':'cubic-bezier(.65, .05, .36, 1)',
       },
       keyframes: {
         shimmer: {
@@ -59,15 +88,15 @@ export default {
           '100%': { backgroundPosition: '400px 0' },
         },
         fadeIn: {
-          from: { opacity: '0', transform: 'translateY(8px)' },
-          to:   { opacity: '1', transform: 'translateY(0)' },
+          from: { opacity: '0', transform: 'translateY(8px) scale(.985)' },
+          to:   { opacity: '1', transform: 'translateY(0) scale(1)' },
         },
         slideInRight: {
-          from: { opacity: '0', transform: 'translateX(16px)' },
+          from: { opacity: '0', transform: 'translateX(12px)' },
           to:   { opacity: '1', transform: 'translateX(0)' },
         },
         slideUp: {
-          from: { opacity: '0', transform: 'translateY(16px)' },
+          from: { opacity: '0', transform: 'translateY(10px)' },
           to:   { opacity: '1', transform: 'translateY(0)' },
         },
         scaleIn: {
@@ -78,14 +107,45 @@ export default {
           from: { opacity: '0', transform: 'translateX(100%)' },
           to:   { opacity: '1', transform: 'translateX(0)' },
         },
+        breath: {
+          '0%, 100%': { transform: 'scale(1)' },
+          '50%':      { transform: 'scale(1.04)' },
+        },
+        blink: {
+          '0%, 100%': { opacity: '0.25' },
+          '50%':      { opacity: '1' },
+        },
+        spinSlow: {
+          to: { transform: 'rotate(360deg)' },
+        },
+        orbit1: {
+          '0%, 100%': { transform: 'translate(0, 0)' },
+          '33%':      { transform: 'translate(30px, -20px)' },
+          '66%':      { transform: 'translate(-15px, 25px)' },
+        },
+        orbit2: {
+          '0%, 100%': { transform: 'translate(0, 0)' },
+          '33%':      { transform: 'translate(-25px, 20px)' },
+          '66%':      { transform: 'translate(20px, -25px)' },
+        },
+        orbit3: {
+          '0%, 100%': { transform: 'translate(0, 0) scale(1)' },
+          '50%':      { transform: 'translate(20px, 15px) scale(1.1)' },
+        },
       },
       animation: {
         shimmer:       'shimmer 1.4s linear infinite',
-        'fade-in':     'fadeIn 0.25s ease-out both',
-        'slide-right': 'slideInRight 0.2s ease-out both',
-        'slide-up':    'slideUp 0.2s ease-out both',
-        'scale-in':    'scaleIn 0.18s ease-out both',
-        'toast-in':    'toastIn 0.3s ease-out both',
+        'fade-in':     'fadeIn 0.42s cubic-bezier(.22,1,.36,1) both',
+        'slide-right': 'slideInRight 0.42s cubic-bezier(.22,1,.36,1) both',
+        'slide-up':    'slideUp 0.42s cubic-bezier(.22,1,.36,1) both',
+        'scale-in':    'scaleIn 0.18s cubic-bezier(.22,1,.36,1) both',
+        'toast-in':    'toastIn 0.3s cubic-bezier(.22,1,.36,1) both',
+        breath:        'breath 2.4s cubic-bezier(.65,.05,.36,1) infinite',
+        blink:         'blink 1.1s cubic-bezier(.65,.05,.36,1) infinite',
+        'spin-slow':   'spinSlow 7s linear infinite',
+        orbit1:        'orbit1 22s cubic-bezier(.65,.05,.36,1) infinite',
+        orbit2:        'orbit2 26s cubic-bezier(.65,.05,.36,1) infinite',
+        orbit3:        'orbit3 18s cubic-bezier(.65,.05,.36,1) infinite',
       },
     },
   },

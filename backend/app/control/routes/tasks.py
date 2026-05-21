@@ -52,6 +52,7 @@ def update_task(
             status=_parse_status(body.status) if body.status else None,
             assignee_id=body.assigneeId,
             due_date=body.dueDate,
+            priority=body.priority,
         )
     )
 

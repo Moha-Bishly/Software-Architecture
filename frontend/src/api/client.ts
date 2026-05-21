@@ -53,6 +53,15 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
     const err = new Error(message) as Error & { status?: number; code?: string };
     err.status = res.status;
     err.code = data?.error?.code;
+
+    // Stale or invalid token on a protected endpoint — wipe session and send to login.
+    // Exclude /auth/* paths so login failures show their error message normally.
+    if (res.status === 401 && !path.startsWith('/auth/')) {
+      clearToken();
+      localStorage.removeItem('taskflow.user');
+      window.location.href = '/login';
+    }
+
     throw err;
   }
   return data as T;

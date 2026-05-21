@@ -26,3 +26,9 @@ class InviteStatus(str, Enum):
 class ProjectStatus(str, Enum):
     ACTIVE = "Active"
     ARCHIVED = "Archived"
+
+
+class TaskPriority(str, Enum):
+    LOW = "Low"
+    MEDIUM = "Medium"
+    HIGH = "High"
